@@ -322,7 +322,7 @@ jobs:
         continue-on-error: true
         uses: actions/create-github-app-token@v3
         with:
-          app-id: ${{ inputs.app-id }}
+          client-id: ${{ inputs.app-id }}
           private-key: ${{ secrets.PLUGIN_RELEASE_APP_PRIVATE_KEY }}
           owner: ${{ steps.registry.outputs.owner }}
           repositories: ${{ steps.registry.outputs.name }}

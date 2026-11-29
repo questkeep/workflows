@@ -50,7 +50,7 @@ jobs:
         id: app-token
         uses: actions/create-github-app-token@v3.3.0
         with:
-          app-id: ${{ vars.TOOLCHAIN_UPDATE_APP_ID }}
+          client-id: ${{ vars.TOOLCHAIN_UPDATE_APP_ID }}
           private-key: ${{ secrets.TOOLCHAIN_UPDATE_APP_PRIVATE_KEY }}
           permission-contents: write
           permission-pull-requests: write
