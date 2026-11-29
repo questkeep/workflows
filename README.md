@@ -78,7 +78,79 @@ organization secret `TOOLCHAIN_UPDATE_APP_PRIVATE_KEY` (hence `secrets: inherit`
 Both must be available to the calling repository, and the app needs the repository permissions
 **Contents** and **Pull requests** (read and write) and must be installed on it.
 
+## plugin-release
+
+The release of a Questkeep plugin made from
+[questkeep/plugin-template](https://github.com/questkeep/plugin-template), behind the plugin's
+manual **Release** button. In order:
+
+1. **Plan:** the pending changesets in `.changeset/` give the next version and the notes (the
+   plugin's `pnpm exec questkeep-changeset`, [@questkeep/changeset](https://github.com/questkeep/changeset)).
+   No changesets: nothing to do.
+2. **Build and pack:** writes the version into the files `.changeset/config.json` lists, runs
+   `sh ./build.sh` when the repository has one (a store; the Rust toolchain comes from its
+   `mise.toml`), packs the zip with the plugin's `scripts/pack.mjs` and writes the registry entry
+   (`minApp` from the first line of `registry/min-app`).
+3. **Commit, tag and publish** (not on dry runs, only from `main`): commits
+   `chore(release): vX.Y.Z`, tags it and creates the GitHub release with the zip; a re-run finishes
+   a release that stopped halfway.
+4. **Registry pull request** (never fails the release): adds the version and the listing
+   (`registry/meta.json`, the icon) to the registry and opens a pull request described with the
+   registry's own pull request template. It ticks only what it checked (the registry's
+   `validate.mjs --online`, a public licensed repository matching `meta.json`, a zip built from
+   the tag), drops the items that do not apply, lists the permissions from `plugin.json` and adds
+   the author's reasons from `registry/permissions.md`.
+
+The scripts for steps 2 and 4 (`plugin-release/`, tested with `node --test "plugin-release/*.test.mjs"`)
+are fetched from this repository's `main` while the workflow runs, so they always match it.
+
+### Use it
+
+`.github/workflows/release.yml` in the plugin repository:
+
+```yaml
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Dry run: compute the version, build and pack, but commit, tag and publish nothing"
+        type: boolean
+        default: false
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    uses: questkeep/workflows/.github/workflows/plugin-release.yml@main
+    permissions:
+      contents: write
+    secrets: inherit
+    with:
+      dry_run: ${{ inputs.dry_run }}
+      app-id: ${{ vars.PLUGIN_RELEASE_APP_ID }}
+```
+
+### Inputs and secrets
+
+| Name | Default | Meaning |
+|---|---|---|
+| `dry_run` | `false` | Plan, build and pack only; commit, tag and publish nothing |
+| `app-id` | empty | GitHub App that opens the registry pull request (contents and pull requests write on the registry); the questkeep organization has one (`vars.PLUGIN_RELEASE_APP_ID`) |
+| `registry-repo` | `questkeep/plugins` | The registry |
+| secret `PLUGIN_RELEASE_APP_PRIVATE_KEY` | | Private key of that app |
+| secret `REGISTRY_TOKEN` | | Without `app-id`: a token that may push a branch to your fork of the registry and open a pull request there |
+
+Without an app or a token the release notes end with the entry to paste into the registry by hand.
+
 ## Changing a workflow here
 
 Callers use `@main`, so a change applies to every repository at once on its next run. Keep inputs
-backwards compatible.
+backwards compatible. `plugin-release.yml` is the plugin template's former release workflow: test a
+change with a dry run of a plugin (Actions > Release > dry_run) before relying on it.
