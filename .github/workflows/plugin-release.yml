@@ -188,6 +188,9 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      # Build provenance of the zip (see "Attest the package"). The calling job must grant both.
+      id-token: write
+      attestations: write
     env:
       VERSION: ${{ needs.prepare.outputs.version }}
       GH_TOKEN: ${{ github.token }}
@@ -285,6 +288,16 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git tag -a "v${VERSION}" -m "${PLUGIN_NAME} v${VERSION}" HEAD
           retry git push origin "v${VERSION}"
+
+      # A signed statement (Sigstore, stored by GitHub) that this repository's workflow built the
+      # zip from the commit it ran on. Registry reviewers check it with
+      #   gh attestation verify <zip> --repo <owner>/<repo>
+      # Before the release, so a published zip always has its attestation. Signs only the hash: a
+      # re-run attests the same zip again, which is harmless.
+      - name: Attest the package
+        uses: actions/attest-build-provenance@v4
+        with:
+          subject-path: ${{ runner.temp }}/artifacts/package/${{ env.PLUGIN_ID }}-${{ env.VERSION }}.zip
 
       - name: Create GitHub release
         run: |
