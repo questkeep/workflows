@@ -92,8 +92,8 @@ manual **Release** button. In order:
    `mise.toml`), packs the zip with the plugin's `scripts/pack.mjs` and writes the registry entry
    (`minApp` from the first line of `registry/min-app`).
 3. **Commit, tag and publish** (not on dry runs, only from `main`): commits
-   `chore(release): vX.Y.Z`, tags it and creates the GitHub release with the zip; a re-run finishes
-   a release that stopped halfway.
+   `chore(release): vX.Y.Z`, tags it, attests the zip (build provenance, see below) and creates the
+   GitHub release with the zip; a re-run finishes a release that stopped halfway.
 4. **Registry pull request** (never fails the release): adds the version and the listing
    (`registry/meta.json`, the icon) to the registry and opens a pull request described with the
    registry's own pull request template. It ticks only what it checked (the registry's
@@ -131,11 +131,38 @@ jobs:
     uses: questkeep/workflows/.github/workflows/plugin-release.yml@main
     permissions:
       contents: write
+      id-token: write
+      attestations: write
     secrets: inherit
     with:
       dry_run: ${{ inputs.dry_run }}
       app-id: ${{ vars.PLUGIN_RELEASE_APP_ID }}
 ```
+
+All three permissions are required. A caller that grants fewer fails before any step runs:
+GitHub refuses a called workflow that asks for more than its caller allows.
+
+- `contents: write`: the release commit, the tag and the GitHub release.
+- `id-token: write` and `attestations: write`: the build provenance attestation.
+
+### Build provenance
+
+Before publishing, the workflow attests the zip with
+[`actions/attest-build-provenance`](https://github.com/actions/attest-build-provenance). The
+attestation is a signed statement, stored by GitHub, that the zip was built by this reusable
+workflow, run in the plugin's repository, from the commit the run started on. Registry reviewers
+check a release with:
+
+```
+gh attestation verify <id>-<version>.zip --repo <owner>/<plugin repo> \
+  --signer-workflow questkeep/workflows/.github/workflows/plugin-release.yml
+```
+
+The signer is this reusable workflow, not the plugin's `release.yml`, so `--repo` alone fails:
+`--signer-workflow` (or `--signer-repo questkeep/workflows`) is required. That is the point: a
+plugin author can't change the workflow that signs, only the source it builds, and that source is
+public at the attested commit. The output names the commit and the run. Attestations need a public repository, or
+GitHub Enterprise Cloud for a private one; registry plugins are public anyway.
 
 ### Inputs and secrets
 
@@ -152,5 +179,7 @@ Without an app or a token the release notes end with the entry to paste into the
 ## Changing a workflow here
 
 Callers use `@main`, so a change applies to every repository at once on its next run. Keep inputs
-backwards compatible. `plugin-release.yml` is the plugin template's former release workflow: test a
+backwards compatible. A job that asks for a new permission breaks every caller that doesn't grant
+it, so update the callers (the plugin template and the plugin repositories) first and merge the
+change here last. `plugin-release.yml` is the plugin template's former release workflow: test a
 change with a dry run of a plugin (Actions > Release > dry_run) before relying on it.
