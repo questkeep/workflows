@@ -149,14 +149,19 @@ GitHub refuses a called workflow that asks for more than its caller allows.
 
 Before publishing, the workflow attests the zip with
 [`actions/attest-build-provenance`](https://github.com/actions/attest-build-provenance). The
-attestation is a signed statement, stored by GitHub, that this repository's Release workflow built
-the zip from the commit it ran on. Registry reviewers check a release with:
+attestation is a signed statement, stored by GitHub, that the zip was built by this reusable
+workflow, run in the plugin's repository, from the commit the run started on. Registry reviewers
+check a release with:
 
 ```
-gh attestation verify <id>-<version>.zip --repo <owner>/<plugin repo>
+gh attestation verify <id>-<version>.zip --repo <owner>/<plugin repo> \
+  --signer-workflow questkeep/workflows/.github/workflows/plugin-release.yml
 ```
 
-The output names the workflow, the commit and the run. Attestations need a public repository, or
+The signer is this reusable workflow, not the plugin's `release.yml`, so `--repo` alone fails:
+`--signer-workflow` (or `--signer-repo questkeep/workflows`) is required. That is the point: a
+plugin author can't change the workflow that signs, only the source it builds, and that source is
+public at the attested commit. The output names the commit and the run. Attestations need a public repository, or
 GitHub Enterprise Cloud for a private one; registry plugins are public anyway.
 
 ### Inputs and secrets

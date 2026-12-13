@@ -289,9 +289,10 @@ jobs:
           git tag -a "v${VERSION}" -m "${PLUGIN_NAME} v${VERSION}" HEAD
           retry git push origin "v${VERSION}"
 
-      # A signed statement (Sigstore, stored by GitHub) that this repository's workflow built the
-      # zip from the commit it ran on. Registry reviewers check it with
-      #   gh attestation verify <zip> --repo <owner>/<repo>
+      # A signed statement (Sigstore, stored by GitHub) that this reusable workflow, run in the
+      # plugin's repository, built the zip from the commit it ran on. Registry reviewers check it with
+      #   gh attestation verify <zip> --repo <owner>/<repo> \
+      #     --signer-workflow questkeep/workflows/.github/workflows/plugin-release.yml
       # Before the release, so a published zip always has its attestation. Signs only the hash: a
       # re-run attests the same zip again, which is harmless.
       - name: Attest the package
